@@ -1,0 +1,93 @@
+# =============================================================
+# Penjaga server SIAKAD Mini
+# 1) Ping database Supabase SETIAP HARI → proyek paket gratis tidak dijeda
+#    (Supabase menjeda proyek yang 7 hari tanpa aktivitas database).
+# 2) Bila repositori tidak ada commit selama 45 hari, buat commit kecil
+#    (.github/keepalive.txt) → GitHub tidak mematikan workflow terjadwal ini
+#    (GitHub mematikannya bila repo publik 60 hari tanpa aktivitas).
+#
+# Pasang: simpan file ini di repo GitHub Pages Anda sebagai
+#   .github/workflows/keepalive.yml
+# Tidak perlu mengisi apa pun: URL & publishable key dibaca otomatis dari index.html di repo ini.
+# (Opsional) bila ingin memakai nilai lain, isi secret SUPABASE_URL dan SUPABASE_KEY di
+#   Settings → Secrets and variables → Actions — secret selalu didahulukan.
+# =============================================================
+name: Penjaga Server (keepalive)
+
+on:
+  schedule:
+    - cron: '23 22 * * *'     # setiap hari pukul 22.23 UTC = 06.23 WITA
+  workflow_dispatch:           # tombol "Run workflow" untuk uji manual
+
+permissions:
+  contents: write              # hanya untuk commit penanda (langkah 2)
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping-supabase:
+    name: Ping database Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: index.html
+          sparse-checkout-cone-mode: false
+      - name: Kirim ping (5x percobaan bila gagal)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          # tanpa secret → ambil dari index.html (nilai yang sama dengan yang dipakai aplikasi)
+          if [ -z "$SUPABASE_URL" ] && [ -f index.html ]; then
+            SUPABASE_URL=$(grep -o 'https://[a-z0-9]\{20\}\.supabase\.co' index.html | head -1)
+          fi
+          if [ -z "$SUPABASE_KEY" ] && [ -f index.html ]; then
+            SUPABASE_KEY=$(grep -o 'sb_publishable_[A-Za-z0-9_-]\{10,\}' index.html | head -1)
+          fi
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::URL/kunci Supabase tidak ditemukan. Pastikan index.html sudah berisi URL dan publishable key proyek Anda, atau isi secret SUPABASE_URL & SUPABASE_KEY."
+            exit 1
+          fi
+          echo "Proyek: $SUPABASE_URL"
+          URL="${SUPABASE_URL%/}/rest/v1/rpc/api"
+          for i in 1 2 3 4 5; do
+            code=$(curl -sS -o hasil.json -w '%{http_code}' --max-time 60 -X POST "$URL" \
+              -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{"p_token":null,"p_action":"ping","p_data":{"sumber":"github-actions"}}') || code=000
+            echo "Percobaan $i: HTTP $code $(head -c 300 hasil.json 2>/dev/null)"
+            if [ "$code" = "200" ] && grep -Eq '"ok": ?true' hasil.json; then
+              echo "✔ Database aktif."
+              exit 0
+            fi
+            sleep $((i * 30))
+          done
+          echo "::error::Supabase tidak merespons ping. Buka dashboard Supabase: bila proyek sudah dijeda, klik 'Resume project'. Bila respons berisi 'Aksi tidak dikenal', jalankan setup.sql terbaru."
+          exit 1
+
+  jaga-repo:
+    name: Jaga repositori tetap aktif
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Commit penanda bila repo sepi 45 hari
+        run: |
+          terakhir=$(git log -1 --format=%ct)
+          hari=$(( ( $(date +%s) - terakhir ) / 86400 ))
+          echo "Commit terakhir: $hari hari lalu."
+          if [ "$hari" -lt 45 ]; then
+            echo "Masih aktif, tidak perlu commit."
+            exit 0
+          fi
+          mkdir -p .github
+          echo "Penanda keepalive SIAKAD Mini – terakhir: $(date -u +%Y-%m-%dT%H:%M:%SZ)" > .github/keepalive.txt
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/keepalive.txt
+          git commit -m "chore: penanda keepalive (repo tetap aktif)"
+          git push

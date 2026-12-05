@@ -1061,6 +1061,22 @@ VIEWS.master = {
 };
 
 /* ---------------- PENGATURAN ---------------- */
+/** Status penjaga server: kapan database terakhir di-ping oleh GitHub Actions / cron luar */
+function kartuPenjaga(st) {
+  const t = st._ping_terakhir ? new Date(st._ping_terakhir) : null;
+  const hari = t ? (Date.now() - t.getTime()) / 86400000 : null;
+  const [warna, judul, saran] = !t ? ['danger', 'Belum pernah ada ping otomatis', 'Pasang penjaga otomatis (GitHub Actions) agar database tidak dijeda saat libur. Lihat README bagian “Penjaga server”.']
+    : hari < 3 ? ['success', 'Aktif', 'Database di-ping otomatis secara rutin. Tidak perlu tindakan.']
+    : hari < 6 ? ['warning', 'Ping terakhir sudah ' + Math.floor(hari) + ' hari lalu', 'Periksa tab Actions di GitHub: apakah workflow “keepalive” masih berjalan atau gagal.']
+    : ['danger', 'Ping terakhir ' + Math.floor(hari) + ' hari lalu', 'Database bisa dijeda Supabase (batas 7 hari). Jalankan workflow keepalive secara manual di GitHub (Actions → Run workflow) dan periksa errornya.'];
+  const lalu = t ? (hari < 1 / 24 ? 'baru saja' : hari < 1 ? Math.floor(hari * 24) + ' jam lalu' : Math.floor(hari) + ' hari lalu') : '';
+  return '<div class="card mt-4 border-' + warna + '" id="kPenjaga"><div class="card-header"><i class="bi bi-heart-pulse"></i> Penjaga Server (agar tidak dijeda saat libur)</div><div class="card-body">' +
+    '<div class="d-flex align-items-center gap-2 mb-2">' + badge(judul, warna) + '</div>' +
+    (t ? '<div class="small mb-2">Ping terakhir: <b>' + esc(t.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })) + '</b> (' + esc(lalu) + ')' +
+      (st._ping_sumber ? ' · sumber: ' + esc(st._ping_sumber) : '') + ' · total ' + esc(st._ping_jumlah) + ' kali</div>' : '') +
+    '<p class="small text-muted mb-0">' + esc(saran) + ' Supabase paket gratis menjeda proyek yang 7 hari tanpa aktivitas database; penjaga ini mengirim satu permintaan kecil setiap hari.</p></div></div>';
+}
+
 VIEWS.pengaturan = {
   title: 'Pengaturan',
   render: async function (el) {
@@ -1113,7 +1129,8 @@ VIEWS.pengaturan = {
       'File cadangan berisi seluruh data termasuk data wajah — simpan di tempat aman.</p>' +
       '<div class="d-flex flex-wrap gap-2"><button class="btn btn-success" id="btnBackup"><i class="bi bi-download"></i> Unduh Cadangan (.json)</button>' +
       '<label class="btn btn-outline-danger mb-0"><i class="bi bi-upload"></i> Pulihkan dari File…<input type="file" accept=".json,application/json" hidden id="fileRestore"></label></div>' +
-      '<div class="form-text mt-2">Pulihkan juga dipakai untuk memindahkan data dari versi Google Sheets (lihat README bagian Migrasi).</div></div></div>';
+      '<div class="form-text mt-2">Pulihkan juga dipakai untuk memindahkan data dari versi Google Sheets (lihat README bagian Migrasi).</div></div></div>' +
+      kartuPenjaga(st);
     const form = $('#setForm', el);
     const prevLogo = () => { $('#logoPrev', el).innerHTML = LOGO.src ? '<img src="' + LOGO.src + '" style="max-width:96px;max-height:96px">' : '<span class="small text-muted">Belum ada</span>'; $('#logoDel', el).disabled = !LOGO.src; };
     prevLogo();
