@@ -183,6 +183,31 @@
   .ku-ttd-a4 .ttd-ruang { height:20mm; }
   .ku-ttd-a4 .ttd-nama { font-weight:bold; text-decoration:underline; }
 
+  /* ======== DOKUMEN A4: daftar hadir & berita acara ujian ======== */
+  #printArea .dok { font-family:Arial, Helvetica, sans-serif; color:#000; font-size:10.5pt; padding:2mm 4mm; page-break-after:always; break-after:page; }
+  #printArea .dok:last-child { page-break-after:auto; break-after:auto; }
+  .dok h3 { text-align:center; font-size:12.5pt; font-weight:bold; margin:0 0 4mm; color:#000; line-height:1.35; }
+  .dok-info { width:100%; margin-bottom:3mm; font-size:10.5pt; }
+  .dok-info td { padding:0.6mm 1mm; vertical-align:top; }
+  .dok-info td:nth-child(1), .dok-info td:nth-child(3) { width:17%; white-space:nowrap; }
+  .dok-tbl { width:100%; border-collapse:collapse; font-size:10pt; }
+  .dok-tbl th, .dok-tbl td { border:0.3mm solid #000; padding:1.2mm 1.6mm; vertical-align:middle; }
+  .dok-tbl th { background:#e5e7eb; text-align:center; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .dok-tbl tr { page-break-inside:avoid; break-inside:avoid; }
+  .dok-tbl .c { text-align:center; } .dok-tbl .mono { font-family:'Courier New', monospace; font-size:9pt; } .dok-tbl .kecil { font-size:8.5pt; }
+  .dok-tbl .ttd-sel { height:9mm; padding:0 1.6mm; }
+  .dok-tbl .ttd-sel .genap { padding-left:48%; }
+  .dok-rekap { margin-top:3mm; font-size:10pt; } .dok-rekap td { padding:0.5mm 2mm 0.5mm 0; }
+  .dok-p { text-align:justify; line-height:1.55; margin:0 0 3mm; }
+  .dok-ba { width:100%; margin:0 0 3mm; } .dok-ba td { padding:0.8mm 1mm; vertical-align:top; }
+  .dok-ba td:first-child { width:6mm; } .dok-ba td:nth-child(2) { width:58mm; }
+  .dok-ol { margin:0; padding-left:5mm; }
+  .dok-sub { font-weight:bold; margin:2mm 0 1mm; }
+  .dok-catatan { border:0.3mm solid #000; min-height:22mm; padding:2mm 3mm; margin-bottom:4mm; line-height:1.5; }
+  .dok-ttd-baris { display:flex; justify-content:space-between; gap:10mm; margin-top:6mm; page-break-inside:avoid; break-inside:avoid; }
+  .dok-ttd { width:68mm; text-align:center; line-height:1.4; }
+  .dok-ttd .ttd-ruang { height:20mm; } .dok-ttd .ttd-nama { font-weight:bold; text-decoration:underline; }
+
   @media print {
     @page { size:A4 portrait; margin:6mm 8mm; }
     body.cetak-kartu > *:not(#printArea) { display:none !important; }
@@ -2988,7 +3013,10 @@ VIEWS.monitorUjian = {
       el.innerHTML = pageHead(u.judul, JENIS_LABEL[u.jenis] + ' · ' + u.mapel + ' · ' + u.kelas + ' · ' + fmtDT(u.tanggal_mulai) + ' – ' + fmtDT(u.tanggal_selesai),
         '<button class="btn btn-light btn-sm" data-act="back"><i class="bi bi-arrow-left"></i> Kembali</button>' +
         '<div class="form-check form-switch align-self-center ms-1"><input class="form-check-input" type="checkbox" id="mAuto"' + (auto ? ' checked' : '') + '><label class="form-check-label small" for="mAuto">Auto-refresh 10 dtk</label></div>' +
-        '<button class="btn btn-outline-secondary btn-sm" data-act="reload"><i class="bi bi-arrow-clockwise"></i></button>') +
+        '<button class="btn btn-outline-secondary btn-sm" data-act="reload"><i class="bi bi-arrow-clockwise"></i></button>' +
+        '<button class="btn btn-outline-primary btn-sm" data-act="hadir"><i class="bi bi-printer"></i> Daftar Hadir</button>' +
+        '<button class="btn btn-outline-success btn-sm" data-act="hadirXls"><i class="bi bi-file-earmark-excel"></i> Excel</button>' +
+        (u.jenis === 'UTS' || u.jenis === 'UAS' ? '<button class="btn btn-primary btn-sm" data-act="ba"><i class="bi bi-file-earmark-text"></i> Berita Acara</button>' : '')) +
         '<div class="row g-2 mb-3"><div class="col-6 col-md-3"><div class="card"><div class="card-body py-2"><div class="small text-muted">Token</div><div class="fs-4 fw-bold font-monospace">' + esc(u.token_ujian) + '</div></div></div></div>' +
         [['BELUM', 'Belum mulai', 'secondary'], ['BERLANGSUNG', 'Mengerjakan', 'primary'], ['DIKUNCI', 'Terkunci', 'danger'], ['SELESAI', 'Selesai', 'success']].map(x =>
           '<div class="col-6 col-md-2"><div class="card"><div class="card-body py-2"><div class="small text-muted">' + x[1] + '</div><div class="fs-4 fw-bold text-' + x[2] + '">' + c[x[0]] + '</div></div></div></div>').join('') + '</div>' +
@@ -2996,6 +3024,9 @@ VIEWS.monitorUjian = {
           { h: '#', f: (x, i) => i + 1 },
           { h: 'Siswa', f: x => '<b>' + esc(x.nama) + '</b><div class="small text-muted">' + esc(x.username) + '</div>' },
           { h: 'Status', f: x => badge(x.status, STATUS_COLOR[x.status], x.status === 'BELUM' ? 'Belum mulai' : x.status) },
+          { h: 'Keterangan', f: x => x.sesi_id ? '<span class="small text-success">Hadir</span>' :
+            '<select class="form-select form-select-sm ket-sel" data-id="' + esc(x.user_id) + '" style="min-width:110px" title="Keterangan bila siswa tidak hadir">' +
+            [['', '—'], ['IZIN', 'Izin'], ['SAKIT', 'Sakit'], ['ALPA', 'Alpa']].map(o => '<option value="' + o[0] + '"' + ((x.keterangan || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' },
           { h: 'Progres', f: x => x.total ? '<div class="progress" style="height:8px;min-width:80px"><div class="progress-bar" style="width:' + (x.terjawab / x.total * 100) + '%"></div></div><div class="small text-muted">' + x.terjawab + '/' + x.total + '</div>' : '-' },
           { h: 'Pelanggaran', f: x => (x.pelanggaran ? '<span class="badge text-bg-' + (x.pelanggaran >= u.maks_pelanggaran && u.maks_pelanggaran > 0 ? 'danger' : 'warning') + '">' + x.pelanggaran + '</span>' : (x.sesi_id ? '0' : '-')) +
             (x.total_pelanggaran > (x.pelanggaran || 0) ? '<div class="small text-muted">total ' + x.total_pelanggaran + '</div>' : '') },
@@ -3010,9 +3041,19 @@ VIEWS.monitorUjian = {
         tableHtml([{ h: 'Waktu', f: l => esc(l.waktu.substring(11, 19)) }, { h: 'Siswa', f: l => esc(l.nama) }, { h: 'Jenis', f: l => badge(l.jenis, l.jenis === 'UNLOCK' ? 'success' : 'warning') }, { h: 'Keterangan', f: l => esc(l.keterangan) }],
           d.logs, { empty: 'Tidak ada pelanggaran' }) + '</div></div>';
       $('#mAuto', el).onchange = e => { auto = e.target.checked; };
+      $$('.ket-sel', el).forEach(sel => sel.onchange = async () => {
+        sel.disabled = true;
+        try {
+          await api('setKeteranganUjian', { ujian_id: p.id, user_id: sel.dataset.id, keterangan: sel.value });
+          toast(sel.value ? 'Keterangan disimpan: ' + sel.options[sel.selectedIndex].text : 'Keterangan dihapus', 'success');
+        } catch (e) { load(true).catch(() => { }); } finally { sel.disabled = false; }
+      });
     }
     bindActs(el, {
       back: () => navigate('ujianGuru'), reload: () => load(),
+      hadir: async () => cetakDaftarHadir(await api('daftarHadirUjian', { ujian_id: p.id })),
+      hadirXls: async () => unduhHadirExcel(await api('daftarHadirUjian', { ujian_id: p.id })).catch(e => toast(e.message, 'danger')),
+      ba: () => beritaAcaraDlg(p.id),
       unlock: async id => { await api('unlockSesiUjian', { sesi_id: id }); toast('Kunci dibuka. Siswa dapat melanjutkan.', 'success'); load(); },
       time: async id => { await api('addTimeUjian', { sesi_id: id, menit: 10 }); toast('Waktu ditambah 10 menit', 'success'); load(); },
       reset: async id => {
@@ -3021,7 +3062,8 @@ VIEWS.monitorUjian = {
       }
     });
     await load();
-    every(() => { if (auto && !document.hidden && !$('.modal.show')) load(true).catch(() => { }); }, 10000);
+    // jangan muat ulang saat pengawas sedang memilih keterangan
+    every(() => { if (auto && !document.hidden && !$('.modal.show') && !(document.activeElement && document.activeElement.classList.contains('ket-sel'))) load(true).catch(() => { }); }, 10000);
   }
 };
 
@@ -3266,6 +3308,140 @@ VIEWS.kartuUjian = {
     load();
   }
 };
+</script>
+
+<script>
+/* =============================================================
+ * ViewsHadirUjian.html — Daftar hadir ujian (cetak & Excel) dan
+ * berita acara pelaksanaan UTS/UAS. Dipanggil dari halaman Monitor.
+ * ============================================================= */
+
+const JENIS_PANJANG = { UTS: 'Ujian Tengah Semester (UTS)', UAS: 'Ujian Akhir Semester (UAS)', KUIS_BULANAN: 'Kuis Bulanan' };
+const KET_LABEL = { HADIR: 'Hadir', IZIN: 'Izin', SAKIT: 'Sakit', ALPA: 'Alpa', TIDAK_HADIR: 'Tidak hadir', BELUM: 'Belum hadir' };
+
+/** 1 → "satu", 2026 → "dua ribu dua puluh enam" */
+function terbilang(n) {
+  const a = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+  n = Math.floor(Math.abs(n));
+  if (n < 12) return a[n];
+  if (n < 20) return terbilang(n - 10) + ' belas';
+  if (n < 100) return (terbilang(Math.floor(n / 10)) + ' puluh ' + terbilang(n % 10)).trim();
+  if (n < 200) return ('seratus ' + terbilang(n - 100)).trim();
+  if (n < 1000) return (terbilang(Math.floor(n / 100)) + ' ratus ' + terbilang(n % 100)).trim();
+  if (n < 2000) return ('seribu ' + terbilang(n - 1000)).trim();
+  if (n < 1000000) return (terbilang(Math.floor(n / 1000)) + ' ribu ' + terbilang(n % 1000)).trim();
+  return String(n);
+}
+const kapital = t => t.replace(/(^|\s)\S/g, c => c.toUpperCase());
+function zonaSingkat() { return { 'Asia/Jakarta': 'WIB', 'Asia/Pontianak': 'WIB', 'Asia/Makassar': 'WITA', 'Asia/Jayapura': 'WIT' }[(S.settings || {}).zona_waktu] || ''; }
+function judulUjianDok(d) { return d.periode ? d.periode.nama.toUpperCase() : (JENIS_PANJANG[d.ujian.jenis] || d.ujian.jenis).toUpperCase() + ' ' + (d.tahun_ajaran || ''); }
+function tidakHadir(d) { return d.peserta.filter(r => r.status !== 'HADIR'); }
+
+function kopDok(d) {
+  return '<div class="ku-kop">' + LOGO.html() + '<div><div class="pk-sek">' + esc(d.sekolah || '') + '</div>' +
+    '<div class="pk-sub">Tahun Ajaran ' + esc(d.tahun_ajaran || '') + ' · Semester ' + esc(d.semester || '') + '</div></div></div>';
+}
+function ttdDok(jabatan, nama, nip, atas) {
+  return '<div class="dok-ttd">' + (atas ? '<div>' + atas + '</div>' : '<div>&nbsp;</div>') + '<div>' + esc(jabatan) + ',</div><div class="ttd-ruang"></div>' +
+    '<div class="ttd-nama">' + (nama ? esc(nama) : '(........................................)') + '</div>' +
+    '<div>NIP. ' + (nip ? esc(nip) : '........................') + '</div></div>';
+}
+function cetakDokumen(html, pesan) {
+  let area = $('#printArea');
+  if (!area) { area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area); }
+  area.innerHTML = html;
+  document.body.classList.add('cetak-kartu');
+  const selesai = () => { document.body.classList.remove('cetak-kartu'); window.removeEventListener('afterprint', selesai); };
+  window.addEventListener('afterprint', selesai);
+  toast(pesan || 'Menyiapkan dokumen… Pilih kertas A4, skala 100%.', 'info');
+  setTimeout(() => { window.print(); setTimeout(selesai, 1500); }, 500);
+}
+
+function infoUjianDok(d) {
+  const u = d.ujian, z = zonaSingkat();
+  return '<table class="dok-info"><tr><td>Mata Pelajaran</td><td>: <b>' + esc(u.mapel) + '</b></td><td>Kelas/Ruang</td><td>: <b>' + esc(u.kelas) + '</b></td></tr>' +
+    '<tr><td>Hari, Tanggal</td><td>: ' + esc(u.hari) + ', ' + esc(tglId(u.tanggal)) + '</td><td>Waktu</td><td>: ' + esc(u.mulai) + '–' + esc(u.selesai) + (z ? ' ' + z : '') + '</td></tr>' +
+    '<tr><td>Nama Ujian</td><td colspan="3">: ' + esc(u.judul) + (u.guru ? ' · Guru: ' + esc(u.guru) : '') + '</td></tr></table>';
+}
+
+/* ---------- 1. Daftar hadir (A4) ---------- */
+function cetakDaftarHadir(d) {
+  const ada = d.peserta.some(r => r.nomor), rk = d.ringkasan, th = rk.jumlah - rk.hadir;
+  const ba = d.berita_acara || {};
+  const html = '<div class="dok">' + kopDok(d) +
+    '<h3>DAFTAR HADIR PESERTA<br>' + esc(judulUjianDok(d)) + '</h3>' + infoUjianDok(d) +
+    '<table class="dok-tbl"><thead><tr><th style="width:6%">No</th>' + (ada ? '<th style="width:16%">No. Peserta</th>' : '') +
+    '<th>Nama Peserta</th><th style="width:12%">NISN</th><th style="width:15%">Kehadiran</th><th style="width:22%">Tanda Tangan</th><th style="width:11%">Ket.</th></tr></thead><tbody>' +
+    d.peserta.map((r, i) => '<tr><td class="c">' + (i + 1) + '</td>' + (ada ? '<td class="c mono">' + esc(r.nomor || '-') + '</td>' : '') +
+      '<td>' + esc(r.nama) + '</td><td class="c">' + esc(r.nisn) + '</td>' +
+      '<td class="c">' + (r.status === 'HADIR' ? 'Hadir' + (r.mulai ? '<br><small>' + esc(r.mulai) + (r.selesai ? '–' + esc(r.selesai) : '') + '</small>' : '') : esc(KET_LABEL[r.status] || r.status)) + '</td>' +
+      '<td class="ttd-sel"><div class="' + (i % 2 ? 'genap' : 'ganjil') + '">' + (i + 1) + '.</div></td>' +
+      '<td class="kecil">' + esc(r.catatan || '') + '</td></tr>').join('') +
+    '</tbody></table>' +
+    '<table class="dok-rekap"><tr><td>Jumlah peserta</td><td>: ' + rk.jumlah + ' orang</td><td>Hadir</td><td>: ' + rk.hadir + ' orang</td>' +
+    '<td>Tidak hadir</td><td>: ' + th + ' orang' + (th ? ' (Izin ' + rk.izin + ', Sakit ' + rk.sakit + ', Alpa ' + rk.alpa + (rk.tanpa_keterangan ? ', tanpa keterangan ' + rk.tanpa_keterangan : '') + ')' : '') + '</td></tr></table>' +
+    '<div class="dok-ttd-baris"><div></div>' + ttdDok('Pengawas', ba.pengawas, ba.nip_pengawas, esc(tglId(d.ujian.tanggal))) + '</div></div>';
+  cetakDokumen(html, 'Menyiapkan daftar hadir… Pilih kertas A4, skala 100%.');
+}
+
+/* ---------- 2. Excel ---------- */
+async function unduhHadirExcel(d) {
+  const u = d.ujian, rk = d.ringkasan;
+  await exportExcel({
+    judul: 'Daftar Hadir ' + u.judul + ' - ' + u.kelas,
+    sub: u.mapel + ' · ' + u.kelas + ' · ' + u.hari + ', ' + tglId(u.tanggal) + ' ' + u.mulai + '–' + u.selesai + ' · Hadir ' + rk.hadir + ' dari ' + rk.jumlah,
+    headers: ['No', 'No. Peserta', 'Nama', 'NISN', 'Kehadiran', 'Mulai', 'Selesai', 'Keterangan'],
+    rows: d.peserta.map((r, i) => [i + 1, r.nomor || '', r.nama, r.nisn, KET_LABEL[r.status] || r.status, r.mulai, r.selesai, r.catatan || ''])
+  });
+}
+
+/* ---------- 3. Berita acara (UTS/UAS) ---------- */
+function cetakBeritaAcara(d) {
+  const u = d.ujian, rk = d.ringkasan, ba = d.berita_acara || {}, z = zonaSingkat();
+  const [th, bl, hr] = u.tanggal.split('-').map(Number);
+  const absen = tidakHadir(d);
+  const html = '<div class="dok">' + kopDok(d) +
+    '<h3>BERITA ACARA PELAKSANAAN<br>' + esc(judulUjianDok(d)) + '</h3>' +
+    '<p class="dok-p">Pada hari ini <b>' + esc(u.hari) + '</b>, tanggal <b>' + esc(kapital(terbilang(hr))) + '</b> bulan <b>' + esc(NAMA_BULAN[bl - 1]) + '</b> tahun <b>' +
+      esc(kapital(terbilang(th))) + '</b> (' + esc(tglId(u.tanggal)) + '), telah diselenggarakan ' + esc(JENIS_PANJANG[u.jenis] || u.jenis) +
+      ' berbasis komputer (CBT) di ' + esc(d.sekolah || '') + ', mulai pukul <b>' + esc(u.mulai) + '</b> sampai dengan pukul <b>' + esc(u.selesai) + '</b>' + (z ? ' ' + z : '') + ', dengan rincian sebagai berikut:</p>' +
+    '<table class="dok-ba"><tr><td>1.</td><td>Mata Pelajaran</td><td>: ' + esc(u.mapel) + '</td></tr>' +
+    '<tr><td>2.</td><td>Kelas/Ruang</td><td>: ' + esc(u.kelas) + '</td></tr>' +
+    '<tr><td>3.</td><td>Jumlah peserta seharusnya</td><td>: ' + rk.jumlah + ' orang</td></tr>' +
+    '<tr><td>4.</td><td>Jumlah peserta hadir</td><td>: ' + rk.hadir + ' orang</td></tr>' +
+    '<tr><td>5.</td><td>Jumlah peserta tidak hadir</td><td>: ' + (rk.jumlah - rk.hadir) + ' orang</td></tr>' +
+    '<tr><td>6.</td><td>Peserta yang tidak hadir</td><td>: ' + (absen.length ? '<ol class="dok-ol">' + absen.map(r => '<li>' + esc(r.nama) + (r.nomor ? ' (' + esc(r.nomor) + ')' : '') +
+      ' – ' + esc(KET_LABEL[r.status] || r.status) + (r.catatan ? ', ' + esc(r.catatan) : '') + '</li>').join('') + '</ol>' : 'Nihil') + '</td></tr></table>' +
+    '<div class="dok-sub">Catatan selama pelaksanaan ujian:</div>' +
+    '<div class="dok-catatan">' + (ba.catatan ? esc(ba.catatan).replace(/\n/g, '<br>') : '&nbsp;<br>&nbsp;<br>&nbsp;') + '</div>' +
+    '<p class="dok-p">Berita acara ini dibuat dengan sesungguhnya untuk dapat dipergunakan sebagaimana mestinya.</p>' +
+    '<div class="dok-ttd-baris">' + ttdDok(labelKepala(d.sekolah), d.kepala_sekolah, d.nip_kepala_sekolah, 'Mengetahui,') +
+      ttdDok('Pengawas', ba.pengawas, ba.nip_pengawas, esc(tglId(u.tanggal))) + '</div></div>';
+  cetakDokumen(html, 'Menyiapkan berita acara… Pilih kertas A4, skala 100%.');
+}
+
+async function beritaAcaraDlg(ujianId) {
+  const d = await api('daftarHadirUjian', { ujian_id: ujianId });
+  const rk = d.ringkasan, ba = d.berita_acara || {};
+  formModal({
+    title: 'Berita Acara – ' + d.ujian.mapel + ' ' + d.ujian.kelas,
+    intro: '<div class="alert alert-light border small py-2 mb-3">Data otomatis dari sistem: peserta <b>' + rk.jumlah + '</b>, hadir <b>' + rk.hadir + '</b>, tidak hadir <b>' + (rk.jumlah - rk.hadir) + '</b>' +
+      (rk.tanpa_keterangan ? ' (' + rk.tanpa_keterangan + ' belum diberi keterangan — isi di kolom Keterangan halaman Monitor)' : '') + '.' +
+      (d.ujian.berakhir ? '' : '<br><span class="text-warning">Ujian belum berakhir; jumlah kehadiran masih bisa berubah. Cetak setelah ujian selesai.</span>') + '</div>',
+    values: { pengawas: ba.pengawas || (S.user.role === 'guru' ? S.user.nama : ''), nip_pengawas: ba.nip_pengawas || '', catatan: ba.catatan || '' },
+    fields: [
+      { name: 'pengawas', label: 'Nama pengawas', required: true, col: 'col-md-7' },
+      { name: 'nip_pengawas', label: 'NIP pengawas', col: 'col-md-5', help: 'Boleh dikosongkan' },
+      { name: 'catatan', label: 'Catatan selama pelaksanaan', type: 'textarea', rows: 4, placeholder: 'mis. Ujian berjalan tertib dan lancar. / Listrik padam 10 menit, waktu ditambah.' }
+    ],
+    submitText: 'Simpan & Cetak',
+    onSubmit: async v => {
+      await api('saveBeritaAcara', Object.assign({ ujian_id: ujianId }, v));
+      d.berita_acara = { pengawas: v.pengawas, nip_pengawas: v.nip_pengawas, catatan: v.catatan };
+      later(() => cetakBeritaAcara(d), 400);
+    }
+  });
+}
 </script>
 
 <script>
