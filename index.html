@@ -4174,6 +4174,8 @@ function cetakLaporan(box, r, opt) {
   if (!area) { area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area); }
   const st = S.settings || {};
   const kertas = KERTAS[opt.kertas] || KERTAS.A4;
+  // grafik bisa masih beranimasi: gambar ulang ke keadaan akhir sebelum diambil gambarnya
+  try { const ch = cv && window.Chart && Chart.getChart && Chart.getChart(cv); if (ch) { ch.stop(); ch.update('none'); } } catch (e) { /* abaikan */ }
   area.innerHTML = '<div class="lap-cetak">' + kopCetak().replace('class="print-kop"', 'class="print-kop lap-kop"') +
     '<div class="lap-judul">' + esc(r.judul) + '</div><div class="lap-sub">' + esc(r.sub || '') + '</div>' +
     (opt.grafik && cv ? '<img class="lap-grafik" src="' + cv.toDataURL('image/png') + '" alt="">' : '') +
