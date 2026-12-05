@@ -184,7 +184,7 @@
   .ku-ttd-a4 .ttd-nama { font-weight:bold; text-decoration:underline; }
 
   /* ======== CETAK LAPORAN (tabel lebar dipaskan ke kertas) ======== */
-  #printArea .lap-cetak { font-family:Arial, Helvetica, sans-serif; color:#000; }
+  #printArea .lap-cetak { font-family:Arial, Helvetica, sans-serif; color:#000; padding:0 1.5mm; }
   #printArea .lap-kop { display:flex !important; align-items:center; gap:4mm; border-bottom:0.6mm double #000; padding-bottom:2mm; margin-bottom:3mm; }
   #printArea .lap-kop img { width:14mm; height:14mm; object-fit:contain; }
   #printArea .lap-kop .pk-sek { font-size:14pt; font-weight:bold; text-transform:uppercase; }
@@ -4151,7 +4151,8 @@ function cetakLaporanDlg(box, r) {
   formModal({
     title: 'Cetak / Simpan PDF',
     intro: '<p class="small text-muted mb-2">Laporan ini memiliki <b>' + kolom + ' kolom</b> dan <b>' + r.rows.length + ' baris</b>. Tabel otomatis diperkecil agar semua kolom muat di kertas; ' +
-      'pilihan <b>Otomatis</b> memakai posisi lanskap bila kolomnya banyak.</p>',
+      'pilihan <b>Otomatis</b> memakai posisi lanskap bila tabel tidak muat utuh pada posisi tegak.</p>' +
+      '<p class="small text-muted mb-2">Di jendela cetak Chrome: <b>Margins = Default</b>, <b>Scale = Default</b>, dan centang <b>Background graphics</b>.</p>',
     values: pref,
     fields: [
       { name: 'kertas', label: 'Ukuran kertas', type: 'select', placeholder: false, col: 'col-md-6',
@@ -4184,7 +4185,8 @@ function cetakLaporan(box, r, opt) {
   };
   const potret = kertas[0] - 2 * MARGIN_MM, lanskap = kertas[1] - 2 * MARGIN_MM;
   let orient = opt.orientasi, skala;
-  if (orient === 'auto') { skala = ukur(potret); orient = skala < 0.85 ? 'landscape' : 'portrait'; }
+  // otomatis: lanskap bila tabel tidak muat utuh di potret tanpa diperkecil
+  if (orient === 'auto') { skala = ukur(potret); orient = skala < 0.995 ? 'landscape' : 'portrait'; }
   skala = ukur(orient === 'landscape' ? lanskap : potret);
   area.style.cssText = '';
   if (skala < 1) $('.lap-tabel', area).style.zoom = Math.max(0.35, skala).toFixed(3);
@@ -4198,7 +4200,7 @@ function cetakLaporan(box, r, opt) {
   const selesai = () => { document.body.classList.remove('cetak-kartu'); gaya.textContent = ''; window.removeEventListener('afterprint', selesai); };
   window.addEventListener('afterprint', selesai);
   toast('Kertas ' + opt.kertas + ' ' + (orient === 'landscape' ? 'lanskap' : 'potret') + (skala < 1 ? ', tabel diperkecil ' + Math.round(Math.max(0.35, skala) * 100) + '%' : '') +
-    '. Pada jendela cetak pilih ukuran kertas yang sama, skala 100%, dan centang "Background graphics".', 'info');
+    '. Di jendela cetak: Margins = Default, Scale = Default, centang "Background graphics".', 'info');
   setTimeout(() => { window.print(); setTimeout(selesai, 1500); }, 500);
 }
 
