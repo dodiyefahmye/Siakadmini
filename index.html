@@ -185,16 +185,16 @@
 
   /* ======== CETAK LAPORAN (tabel lebar dipaskan ke kertas) ======== */
   #printArea .lap-cetak { font-family:Arial, Helvetica, sans-serif; color:#000; padding:0 1.5mm; }
-  #printArea .lap-kop { display:flex !important; align-items:center; gap:4mm; border-bottom:0.6mm double #000; padding-bottom:2mm; margin-bottom:3mm; }
-  #printArea .lap-kop img { width:14mm; height:14mm; object-fit:contain; }
-  #printArea .lap-kop .pk-sek { font-size:14pt; font-weight:bold; text-transform:uppercase; }
-  #printArea .lap-kop .pk-sub { font-size:9.5pt; }
-  #printArea .lap-judul { font-size:12pt; font-weight:bold; }
-  #printArea .lap-sub { font-size:9pt; color:#333; margin-bottom:2.5mm; }
-  #printArea .lap-grafik { display:block; max-width:100%; max-height:60mm; margin:0 auto 3mm; }
-  #printArea .lap-tabel table { width:100%; border-collapse:collapse; font-size:8.5pt; margin:0; table-layout:auto; }
-  #printArea .lap-tabel th, #printArea .lap-tabel td { border:0.25mm solid #000 !important; padding:0.8mm 1.2mm !important; vertical-align:middle; }
-  #printArea .lap-tabel th { background:#e5e7eb !important; font-size:7.5pt; text-transform:none; letter-spacing:0; white-space:normal; word-break:normal; overflow-wrap:normal; text-align:center;
+  #printArea .lap-kop { display:flex !important; align-items:center; gap:3mm; border-bottom:0.5mm double #000; padding-bottom:1.5mm; margin-bottom:2.5mm; }
+  #printArea .lap-kop img { width:12mm; height:12mm; object-fit:contain; }
+  #printArea .lap-kop .pk-sek { font-size:12.5pt; font-weight:bold; text-transform:uppercase; }
+  #printArea .lap-kop .pk-sub { font-size:8.5pt; }
+  #printArea .lap-judul { font-size:11pt; font-weight:bold; }
+  #printArea .lap-sub { font-size:8pt; color:#333; margin-bottom:2mm; }
+  #printArea .lap-grafik { display:block; height:40mm; width:auto; max-width:85%; object-fit:contain; margin:0 auto 2.5mm; }
+  #printArea .lap-tabel table { width:100%; border-collapse:collapse; font-size:8pt; margin:0; table-layout:auto; }
+  #printArea .lap-tabel th, #printArea .lap-tabel td { border:0.25mm solid #000 !important; padding:0.6mm 1mm !important; vertical-align:middle; line-height:1.2; }
+  #printArea .lap-tabel th { background:#e5e7eb !important; font-size:7pt; text-transform:none; letter-spacing:0; white-space:normal; word-break:normal; overflow-wrap:normal; text-align:center;
     -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   #printArea .lap-tabel thead { display:table-header-group; }
   #printArea .lap-tabel tr { page-break-inside:avoid; break-inside:avoid; }
@@ -4147,10 +4147,10 @@ const KERTAS = { A4: [210, 297], F4: [215, 330], LEGAL: [216, 356] };   // lebar
 const MARGIN_MM = 7;
 function cetakLaporanDlg(box, r) {
   const kolom = r.headers.length, adaGrafik = !!box.querySelector('canvas');
-  const pref = store.get('cetakPref') || { kertas: 'A4', orientasi: 'auto', grafik: true };
+  const pref = Object.assign({ kertas: 'A4', orientasi: 'auto', ukuran: 'kecil', satu: true, grafik: true }, store.get('cetakPref') || {});
   formModal({
     title: 'Cetak / Simpan PDF',
-    intro: '<p class="small text-muted mb-2">Laporan ini memiliki <b>' + kolom + ' kolom</b> dan <b>' + r.rows.length + ' baris</b>. Tabel otomatis diperkecil agar semua kolom muat di kertas; ' +
+    intro: '<p class="small text-muted mb-2">Laporan ini memiliki <b>' + kolom + ' kolom</b> dan <b>' + r.rows.length + ' baris</b>. Semua kolom otomatis dipaskan ke lebar kertas; ' +
       'pilihan <b>Otomatis</b> memakai posisi lanskap bila tabel tidak muat utuh pada posisi tegak.</p>' +
       '<p class="small text-muted mb-2">Di jendela cetak Chrome: <b>Margins = Default</b>, <b>Scale = Default</b>, dan centang <b>Background graphics</b>.</p>',
     values: pref,
@@ -4158,12 +4158,16 @@ function cetakLaporanDlg(box, r) {
       { name: 'kertas', label: 'Ukuran kertas', type: 'select', placeholder: false, col: 'col-md-6',
         options: [['A4', 'A4 (21 × 29,7 cm)'], ['F4', 'F4 / Folio (21,5 × 33 cm)'], ['LEGAL', 'Legal (21,6 × 35,6 cm)']] },
       { name: 'orientasi', label: 'Orientasi', type: 'select', placeholder: false, col: 'col-md-6',
-        options: [['auto', 'Otomatis (disarankan)'], ['portrait', 'Potret (tegak)'], ['landscape', 'Lanskap (mendatar)']] }
+        options: [['auto', 'Otomatis (disarankan)'], ['portrait', 'Potret (tegak)'], ['landscape', 'Lanskap (mendatar)']] },
+      { name: 'ukuran', label: 'Ukuran tulisan', type: 'select', placeholder: false, col: 'col-md-6',
+        options: [['normal', 'Normal'], ['kecil', 'Kecil (disarankan)'], ['mini', 'Sangat kecil']] },
+      { name: 'satu', label: 'Usahakan muat 1 halaman (dirapatkan bila sedikit lebih panjang)', type: 'checkbox' }
     ].concat(adaGrafik ? [{ name: 'grafik', label: 'Sertakan grafik', type: 'checkbox' }] : []),
     submitText: 'Cetak',
     onSubmit: async v => { store.set('cetakPref', v); later(() => cetakLaporan(box, r, v), 350); }
   });
 }
+const UKURAN_TULISAN = { normal: 1, kecil: 0.88, mini: 0.76 };
 function cetakLaporan(box, r, opt) {
   const tbl = box.querySelector('table'), cv = box.querySelector('canvas');
   let area = $('#printArea');
@@ -4176,21 +4180,30 @@ function cetakLaporan(box, r, opt) {
     '<div class="lap-tabel"></div>' +
     '<div class="lap-kaki">Dicetak ' + esc(new Date().toLocaleString('id-ID')) + ' oleh ' + esc(S.user.nama) + ' · ' + esc(st.nama_sekolah || '') + '</div></div>';
   if (tbl) $('.lap-tabel', area).appendChild(tbl.cloneNode(true));
-  // ukur lebar tabel pada lebar kertas yang sebenarnya, lalu tentukan orientasi & skala
-  const ukur = lebarMm => {
-    area.style.cssText = 'display:block;position:absolute;left:-100000px;top:0;visibility:hidden;width:' + lebarMm + 'mm';
-    const wrap = $('.lap-tabel', area), t = $('table', area);
-    wrap.style.zoom = '';
-    return t ? Math.min(1, wrap.clientWidth / t.scrollWidth) : 1;
-  };
+  const isi = $('.lap-cetak', area), wrap = $('.lap-tabel', area);
+  // ukur pada lebar kertas yang sebenarnya (di luar layar)
+  const pasang = lebarMm => { area.style.cssText = 'display:block;position:absolute;left:-100000px;top:0;visibility:hidden;width:' + lebarMm + 'mm'; isi.style.zoom = ''; wrap.style.zoom = ''; };
+  const skalaLebar = lebarMm => { pasang(lebarMm); const t = $('table', area); return t ? Math.min(1, wrap.clientWidth / t.scrollWidth) : 1; };
   const potret = kertas[0] - 2 * MARGIN_MM, lanskap = kertas[1] - 2 * MARGIN_MM;
-  let orient = opt.orientasi, skala;
+  let orient = opt.orientasi;
   // otomatis: lanskap bila tabel tidak muat utuh di potret tanpa diperkecil
-  if (orient === 'auto') { skala = ukur(potret); orient = skala < 0.995 ? 'landscape' : 'portrait'; }
-  skala = ukur(orient === 'landscape' ? lanskap : potret);
+  if (orient === 'auto') orient = skalaLebar(potret) < 0.995 ? 'landscape' : 'portrait';
+  const lebar = orient === 'landscape' ? lanskap : potret, tinggi = (orient === 'landscape' ? kertas[0] : kertas[1]) - 2 * MARGIN_MM;
+  const sLebar = skalaLebar(lebar);
+  const uk = UKURAN_TULISAN[opt.ukuran] || 1;
+  let zTabel = Math.max(0.35, Math.min(sLebar, 1) * uk);
+  wrap.style.zoom = zTabel.toFixed(3);
+  // muat 1 halaman: bila isi hanya sedikit lebih panjang dari satu halaman, rapatkan seluruh isi
+  let zIsi = 1;
+  if (opt.satu) {
+    const pxPerMm = area.clientWidth / lebar, tinggiIsi = isi.scrollHeight / pxPerMm;
+    const f = (tinggi - 2) / tinggiIsi;
+    if (f < 1 && f >= 0.62) zIsi = f;
+  }
   area.style.cssText = '';
-  if (skala < 1) $('.lap-tabel', area).style.zoom = Math.max(0.35, skala).toFixed(3);
-  if (skala < 0.5) toast('Kolom sangat banyak: tulisan akan kecil. Coba kertas F4/Legal lanskap, atau gunakan Excel.', 'warning');
+  isi.style.zoom = zIsi < 1 ? zIsi.toFixed(3) : '';
+  const total = zTabel * zIsi;
+  if (total < 0.5) toast('Kolom sangat banyak: tulisan akan kecil. Coba kertas F4/Legal lanskap, atau gunakan Excel.', 'warning');
   // ukuran halaman untuk cetakan ini saja
   let gaya = document.getElementById('gayaHalaman');
   if (!gaya) { gaya = document.createElement('style'); gaya.id = 'gayaHalaman'; document.head.appendChild(gaya); }
@@ -4199,7 +4212,7 @@ function cetakLaporan(box, r, opt) {
   document.body.classList.add('cetak-kartu');
   const selesai = () => { document.body.classList.remove('cetak-kartu'); gaya.textContent = ''; window.removeEventListener('afterprint', selesai); };
   window.addEventListener('afterprint', selesai);
-  toast('Kertas ' + opt.kertas + ' ' + (orient === 'landscape' ? 'lanskap' : 'potret') + (skala < 1 ? ', tabel diperkecil ' + Math.round(Math.max(0.35, skala) * 100) + '%' : '') +
+  toast('Kertas ' + opt.kertas + ' ' + (orient === 'landscape' ? 'lanskap' : 'potret') + ' · skala ' + Math.round(total * 100) + '%' + (zIsi < 1 ? ' (dirapatkan agar muat 1 halaman)' : '') +
     '. Di jendela cetak: Margins = Default, Scale = Default, centang "Background graphics".', 'info');
   setTimeout(() => { window.print(); setTimeout(selesai, 1500); }, 500);
 }
